@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OutSavvy Explorer — Design Mockup</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root {
+    --pink: #ff2d78;
+    --purple: #7b2dff;
+    --ink: #16091f;
+    --panel: #1e1030;
+    --panel-2: #2a1a45;
+    --text: #f5eefc;
+    --muted: #b39ac9;
+    --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Rubik", system-ui, sans-serif; height: 100dvh; display: flex; overflow: hidden; background: var(--ink); color: var(--text); }
+
+  /* ---------- Sidebar ---------- */
+  aside {
+    width: 300px; flex: none; background: var(--panel); padding: 18px;
+    display: flex; flex-direction: column; gap: 20px; overflow-y: auto; z-index: 1000;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
+  .brand .logo {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+  }
+  .brand small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  .section h3 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+  select, .search input {
+    width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid #ffffff22;
+    border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 13.5px; outline: none;
+  }
+  .search input { padding-left: 32px; }
+  .search { position: relative; }
+  .search::before { content: "🔎"; position: absolute; left: 10px; top: 8px; font-size: 13px; opacity: .7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+    background: var(--panel-2); border: 1px solid #ffffff1c; color: var(--muted); transition: .15s;
+  }
+  .chip:hover { border-color: var(--pink); color: var(--text); }
+  .chip.on { background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; border-color: transparent; font-weight: 600; }
+  .price { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .date-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .date-row input {
+    flex: 1; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid #ffffff22;
+    border-radius: 9px; padding: 7px 8px; font: inherit; font-size: 12px; outline: none; color-scheme: dark;
+  }
+  .date-row input:focus { border-color: var(--pink); }
+  .date-row .dash { color: var(--muted); }
+  .quick .chip.on { box-shadow: 0 0 0 1.5px #fff inset; }
+  .price button {
+    background: var(--panel-2); color: var(--muted); border: 1px solid #ffffff1c; border-radius: 9px;
+    padding: 7px 0; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .price button.on { background: #fff; color: var(--ink); font-weight: 700; border-color: #fff; }
+  .result-count { font-size: 12.5px; color: var(--muted); }
+  .result-count b { color: var(--text); }
+  .clear { background: none; border: none; color: var(--pink); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+  aside .spacer { flex: 1; }
+  .foot { font-size: 11px; color: #ffffff33; line-height: 1.5; }
+
+  /* ---------- Map area ---------- */
+  main { flex: 1; position: relative; }
+  #map { position: absolute; inset: 0; background: var(--ink); }
+
+  /* markers — diamond only */
+  .pinwrap { position: relative; width: 0; height: 0; transform: translate(-50%, -50%); }
+  .pin {
+    position: absolute; left: -9px; top: -9px; width: 18px; height: 18px;
+    transform: rotate(45deg); background: linear-gradient(135deg, #e6165f, #5f14d6);
+    border: 2px solid #fff; border-radius: 5px; box-shadow: 0 2px 10px #ff2d7866;
+    cursor: pointer; transition: filter .15s; display: grid; place-items: center;
+  }
+  .pin:hover { filter: brightness(1.15); }
+  .pin .c { transform: rotate(-45deg); font-size: 10.5px; line-height: 1; color: #fff; font-weight: 800; }
+  .tip .also { border-top: 1px solid #ffffff1f; margin-top: 9px; padding-top: 7px; }
+  .tip .step { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .tip .s-count { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .tip .s-btn {
+    width: 22px; height: 22px; border-radius: 50%; border: 1px solid #ffffff2b;
+    background: var(--panel-2); color: var(--text); font-size: 14px; cursor: pointer; line-height: 1;
+  }
+  .tip .s-btn:hover { border-color: var(--pink); color: #ff7ab0; }
+  .tip .also-h {
+    font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px;
+  }
+  .tip .also-date { font-size: 11px; font-weight: 700; color: #ff7ab0; margin: 6px 0 2px; }
+  .tip .also-row {
+    display: flex; align-items: baseline; gap: 7px; padding: 4px 6px; border-radius: 8px;
+    font-size: 11.5px; cursor: pointer;
+  }
+  .tip .also-row:hover { background: #ffffff14; }
+  .tip .also-row.cur { background: #ffffff10; }
+  .tip .also-row.cur .t2 { color: #ff7ab0; }
+  .tip .also-row .d { color: var(--muted); flex: none; }
+  .tip .also-row .t2 { flex: 1; color: #fff; line-height: 1.35; }
+  .tip .also-row .p { color: var(--muted); font-weight: 700; flex: none; }
+
+  /* ---------- Tooltip card ---------- */
+  .tip {
+    width: 270px; max-height: 58vh; overflow-y: auto; background: var(--panel);
+    border: 1px solid #ffffff26; border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 12px 40px #000a; pointer-events: auto;
+  }
+  .tip img { width: 100%; height: 118px; object-fit: cover; display: block; }
+  .tip .body { padding: 11px 12px 12px; }
+  .tip .cat {
+    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 999px; background: #ff2d7822; color: #ff7ab0; margin-bottom: 6px;
+  }
+  .tip h4 { font-size: 14.5px; line-height: 1.25; margin-bottom: 6px; color: #fff; }
+  .tip .meta { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .tip .row { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; }
+  .tip .price { font-weight: 700; font-size: 13.5px; }
+  .tip .price.free { color: #2ee6a8; }
+  .tip .book {
+    background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; border: none;
+    padding: 7px 13px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .leaflet-tooltip.os-tip { background: none; border: none; box-shadow: none; padding: 0; }
+  .leaflet-tooltip.os-tip::before { display: none; }
+
+  /* ---------- Day selector ---------- */
+  .days {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 900;
+    display: flex; align-items: center; gap: 4px; padding: 6px;
+    background: #1e1030e6; backdrop-filter: blur(10px);
+    border: 1px solid #ffffff22; border-radius: 999px; overflow: hidden;
+  }
+  .days .nav, .days .nums button {
+    border: none; background: none; color: var(--muted); font: inherit; cursor: pointer;
+    display: grid; place-items: center; border-radius: 50%;
+  }
+  .days .nav { width: 30px; height: 30px; font-size: 17px; }
+  .days .nav:hover { background: #ffffff14; color: var(--text); }
+  .days .nav.all { width: auto; padding: 0 12px; height: 30px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .days .nav.all.on { background: #fff; color: var(--ink); }
+  .days .nav:disabled { opacity: .3; cursor: default; background: none; color: var(--muted); }
+  .days .nums { display: flex; gap: 2px; }
+  .days .nums button { width: 34px; height: 34px; flex-direction: column; line-height: 1; }
+  .days .nums button small { font-size: 9px; text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
+  .days .nums button b { font-size: 13.5px; }
+  .days .nums button:hover { background: #ffffff14; color: var(--text); }
+  .days .nums button.on { background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; }
+  .days .nums button.on small { opacity: .9; }
+  .days .sep { flex: none; width: 1px; height: 20px; background: #ffffff2b; }
+
+  /* locate me */
+  .locate {
+    position: absolute; right: 14px; bottom: 74px; z-index: 900; width: 38px; height: 38px;
+    border-radius: 50%; border: 1px solid #ffffff2b; background: #1e1030e6; backdrop-filter: blur(10px);
+    color: var(--text); font-size: 17px; cursor: pointer; display: grid; place-items: center;
+    box-shadow: 0 4px 18px #0008; transition: .2s;
+  }
+  .locate:hover { border-color: var(--pink); color: #ff7ab0; }
+  .locate.spin { animation: spin 1s linear infinite; color: #4d9dff; border-color: #4d9dff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast {
+    position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); z-index: 2000;
+    background: var(--panel); color: var(--text); border: 1px solid #ffffff2b; border-radius: 999px;
+    padding: 9px 16px; font-size: 13px; box-shadow: 0 8px 30px #000a;
+  }
+
+  .legend {
+    display: none;
+  }
+
+  /* mobile burger */
+  .burger { display: none; position: absolute; top: 14px; left: 14px; z-index: 1001; background: var(--panel);
+    border: 1px solid #ffffff26; color: var(--text); border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  @media (max-width: 760px) {
+    aside { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); transition: .25s; box-shadow: 0 0 60px #000c; }
+    aside.open { transform: none; }
+    .burger { display: block; }
+    .legend { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<button class="burger" onclick="document.querySelector('aside').classList.toggle('open')">☰ Filters</button>
+
+<aside>
+  <div class="brand">
+    <div class="logo">🌈</div>
+    <div>OutSavvy Explorer<small>discover queer events nearby</small></div>
+  </div>
+
+  <div class="search"><input placeholder="Search events, venues, DJs…" /></div>
+
+  <div class="section">
+    <h3>Category</h3>
+    <div class="chips">
+      <span class="chip on" data-c="Drag">Drag</span><span class="chip on" data-c="Club Night">Club Night</span><span class="chip" data-c="Pride">Pride</span>
+      <span class="chip" data-c="Workshop">Workshop</span><span class="chip" data-c="Charity">Charity</span><span class="chip" data-c="Social">Social</span>
+      <span class="chip" title="Demo only — no online events in sample data">Online only</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Dates</h3>
+    <div class="chips quick">
+      <span class="chip" data-q="today">Today</span>
+      <span class="chip" data-q="7">Next 7 days</span>
+      <span class="chip" data-q="14">Next 2 weeks</span>
+    </div>
+    <div class="date-row">
+      <input type="date" id="fromD" aria-label="From date" />
+      <span class="dash">–</span>
+      <input type="date" id="toD" aria-label="To date" />
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Price</h3>
+    <div class="price"><button class="on" data-p="any">Any</button><button data-p="free">Free</button><button data-p="mid">£ · ££</button><button data-p="high">£££</button></div>
+  </div>
+
+  <div class="spacer"></div>
+  <div class="result-count"><b>17</b> events on Sat 6 Dec · within filters</div>
+  <button class="clear">✕ Clear all filters</button>
+  <div class="foot">Scraped from outsavvy.com · geocoded via OSM.<br>Fallback: OutSavvy official API (awaiting extended access).</div>
+</aside>
+
+<main>
+  <div id="map"></div>
+
+  <button class="locate" id="locateBtn" title="Find my location">◎</button>
+
+  <div class="days">
+    <button class="nav all" id="allBtn" title="Show today's events">Today</button>
+    <span class="sep"></span>
+    <button class="nav" id="prevW" aria-label="Previous week">‹</button>
+    <div class="nums" id="dayNums"></div>
+    <button class="nav" id="nextW" aria-label="Next week">›</button>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const EVENTS = [
+  { t: "blessMASS!", d: "Sat 5 Dec · 7pm", day: 5, v: "Old Nunshead", p: "FREE", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/blessmass/500/280", ll: [51.446, -0.065] },
+  { t: "Mascmas", d: "Wed 9 Dec · 8pm", day: 9, v: "Old Nunshead", p: "£10–£15", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/mascmas/500/280", ll: [51.446, -0.065] },
+  { t: "FANG", d: "Sat 6 Dec · 10pm–4am", day: 6, v: "Tottenham Arts Collective", p: "£15–£20", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/fang/500/280", ll: [51.605, -0.088] },
+  { t: "DISABLED QUEER XMAS PARTY", d: "Sat 6 Dec · 2–8pm", day: 6, v: "Triangle LGBTQ+ Cultural Centre", p: "PWYC–£15", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/queerxmas/500/280", ll: [51.546, -0.057] },
+  { t: "CLUB GLITCH — 2-Floor Queer Dance Party", d: "Sat 6 Dec · 9pm–3am", day: 6, v: "The Divine", p: "£10", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/glitch/500/280", ll: [51.532, -0.065] },
+  { t: "TENDER RIOT: Queer Christmas Market", d: "Sun 7 Dec · 12–6pm", day: 7, v: "COVEN", p: "FREE", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/tenderriot/500/280", ll: [51.559, -0.076] },
+  { t: "Queer History of London Walking Tour", d: "Sun 7 Dec · 2pm", day: 7, v: "Clermont Hotel Charing Cross", p: "£20", cat: "Workshop", free: false,
+    img: "https://picsum.photos/seed/histwalk/500/280", ll: [51.507, -0.127] },
+  { t: "I kissed a Drag Queen! Winter Edition", d: "Mon 8 Dec · 7pm", day: 8, v: "The Divine", p: "PWYC–£14", cat: "Drag", free: true,
+    img: "https://picsum.photos/seed/dragqueen/500/280", ll: [51.531, -0.064] },
+  { t: "SUNDAY CABARET with Martha D'Arthur", d: "Sun 7 Dec · 8pm", day: 7, v: "Royal Vauxhall Tavern", p: "£8", cat: "Drag", free: false,
+    img: "https://picsum.photos/seed/rvt/500/280", ll: [51.495, -0.112] },
+  { t: "Winter Wind Down: Restorative Yoga", d: "Sun 7 Dec · 6pm", day: 7, v: "Kin Wellbeing Studio", p: "PWYC–£15", cat: "Workshop", free: true,
+    img: "https://picsum.photos/seed/yoga/500/280", ll: [51.524, -0.088] },
+  { t: "Back To Pump", d: "Sun 7 Dec · 4pm–late", day: 7, v: "The Ministry, Borough", p: "£10", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/pump/500/280", ll: [51.503, -0.096] },
+  { t: "The Sapphic Sunday Gameshow @ She Soho", d: "Sun 7 Dec · 6pm", day: 7, v: "She Soho", p: "FREE", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/sapphic/500/280", ll: [51.513, -0.136] },
+  { t: "KUSHTY XXXMAS RAVE", d: "Fri 12 Dec · 10pm–4am", day: 12, v: "Low Profile Studios Loft", p: "£11–£18.50", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/kushty/500/280", ll: [51.519, -0.099] },
+  { t: "Queer Wine Club: Xmas Reloaded", d: "Wed 10 Dec · 7pm", day: 10, v: "Uncorked", p: "£15", cat: "Social", free: false,
+    img: "https://picsum.photos/seed/wineclub/500/280", ll: [51.516, -0.11] },
+  { t: "STRUT x THE BODY Queer Line Dancing", d: "Tue 9 Dec · 7pm", day: 9, v: "Colour Factory", p: "£9–£15", cat: "Workshop", free: false,
+    img: "https://picsum.photos/seed/strut/500/280", ll: [51.554, -0.051] },
+  { t: "HUMBUG! Muppet Christmas Carol Cabaret", d: "Wed 10 Dec · 8pm", day: 10, v: "The Clapham Grand", p: "£5–£76", cat: "Drag", free: false,
+    img: "https://picsum.photos/seed/humbug/500/280", ll: [51.464, -0.137] },
+  { t: "Vinyl Bitch Open Decks", d: "Mon 15 Dec · 8pm", day: 15, v: "Dalston Superstore", p: "FREE", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/vinyl/500/280", ll: [51.547, -0.072] },
+  { t: "SPIT: SPITMAS", d: "Thu 11 Dec · 9pm", day: 11, v: "Dalston Superstore", p: "£7–£10", cat: "Club Night", free: false,
+    img: "https://picsum.photos/seed/spit/500/280", ll: [51.547, -0.072] },
+  { t: "TRANSMISSIONS: Veneno screening", d: "Wed 16 Dec · 7:30pm", day: 16, v: "Dalston Superstore", p: "PWYC–£5", cat: "Social", free: true,
+    img: "https://picsum.photos/seed/veneno/500/280", ll: [51.547, -0.072] },
+  { t: "Pirates of the Carabiner: Adult Panto", d: "Wed 17 Dec · 7:30pm", day: 17, v: "Two Brewers", p: "£16–£22.50", cat: "Drag", free: false,
+    img: "https://picsum.photos/seed/panto/500/280", ll: [51.412, -0.19] },
+  { t: "TROUGH 06 | Sudan Fundraiser", d: "Fri 19 Dec · 7:30pm–4am", day: 19, v: "Avalon Café", p: "£6.50–£17", cat: "Charity", free: false,
+    img: "https://picsum.photos/seed/trough/500/280", ll: [51.49, -0.123] },
+];
+
+const map = L.map("map", { zoomControl: false }).setView([51.525, -0.09], 12);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_3i5u_1_47fd803841cc6199ad696b58", {
+  attribution: "© OpenStreetMap © CARTO", subdomains: "abcd", maxZoom: 20,
+}).addTo(map);
+L.control.zoom({ position: "bottomright" }).addTo(map);
+
+const layer = L.layerGroup().addTo(map);
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY0 = 5, LAST = 19;               // Dec 5 .. Dec 19 sample window (day 5 = today)
+let week = 0;                            // 0 = first visible week, 1 = next
+const TODAY = 5;                         // "today" = Dec 5 in this sample
+let sel = { from: TODAY, to: TODAY + 13 };  // default: next 2 weeks
+let catSet = new Set();                  // active category filters
+let priceSel = "any";                    // any | free | mid | high
+let dragging = false, dragFrom = null;
+
+/* lowest and highest ticket price for an event, from its price label */
+function priceRange(e) {
+  if (e.free) return [0, 0];
+  const nums = [...e.p.matchAll(/£\s*([\d.]+)/g)].map(m => parseFloat(m[1]));
+  if (/PWYC/i.test(e.p) && nums.length) nums.unshift(0);
+  if (!nums.length) return [0, 0];
+  return [Math.min(...nums), Math.max(...nums)];
+}
+function priceMatch(e) {
+  const [min, max] = priceRange(e);
+  if (priceSel === "free") return min === 0;
+  if (priceSel === "mid") return min > 0 && max <= 30;
+  if (priceSel === "high") return max > 30;
+  return true;
+}
+
+/* click-to-pin tooltips: click a pin to keep it open; Esc or click-off closes.
+   Hover intent: when the cursor leaves the diamond (or the card) toward the other
+   one, the tooltip stays open while the cursor stays inside the corridor between
+   them; the moment it leaves that corridor, the tooltip closes. No timers. */
+let pinned = null;
+let hoverTip = null;   // marker whose tooltip is hover-open (unpinned)
+let graceOff = null;   // cancels the corridor-watcher
+function endGrace() {
+  if (graceOff) { graceOff(); graceOff = null; }
+}
+function startGrace(m) {
+  endGrace();
+  const tip = m.getTooltip() && m.getTooltip().getElement();
+  if (!tip) return;
+  const tr = tip.getBoundingClientRect();
+  const mr = document.getElementById("map").getBoundingClientRect();
+  const p = map.latLngToContainerPoint(m.getLatLng());
+  const px = mr.left + p.x, py = mr.top + p.y, pad = 14;
+  const zone = {
+    l: Math.min(tr.left, px) - pad, r: Math.max(tr.right, px) + pad,
+    t: Math.min(tr.top, py) - pad, b: Math.max(tr.bottom, py) + pad,
+  };
+  const check = (ev) => {
+    if (pinned || hoverTip !== m) { endGrace(); return; }
+    if (ev.clientX < zone.l || ev.clientX > zone.r || ev.clientY < zone.t || ev.clientY > zone.b) {
+      endGrace();
+      m.closeTooltip();
+      hoverTip = null;
+    }
+  };
+  graceOff = () => document.removeEventListener("mousemove", check);
+  document.addEventListener("mousemove", check);
+}
+function closePinned() {
+  if (!pinned) return;
+  endGrace();
+  pinned.closeTooltip();
+  pinned = null;
+}
+function pinOnClick(m) {
+  // take manual control of hover/click open+close: Leaflet's internal handlers
+  // (mouseover/mouseout/click->re-open) must all go, or its click handler
+  // re-renders the tooltip from stored HTML and wipes our wired buttons
+  m.off("mouseover"); m.off("mouseout"); m.off("click");
+  // clicks inside the tooltip (stepper, rows, Book) must not bubble to the map
+  // and trigger the click-off close handler
+  m.on("tooltipopen", () => {
+    const el = m.getTooltip() && m.getTooltip().getElement();
+    if (!el) return;
+    ["click", "dblclick", "mousedown", "contextmenu"].forEach((t) =>
+      el.addEventListener(t, (ev) => { ev.stopPropagation(); ev.preventDefault(); })
+    );
+    // leaving the card hands over to the corridor-watcher instead of closing
+    el.onmouseleave = () => { if (!pinned) startGrace(m); };
+    // correct the anchor once real size is known: flip above/below if it overflows the map
+    requestAnimationFrame(() => {
+      const t = m.getTooltip();
+      if (!t || !t.isOpen()) return;
+      const mr = document.getElementById("map").getBoundingClientRect();
+      const r = t.getElement().getBoundingClientRect();
+      if (t.options.direction === "top" && r.top < mr.top - 2) {
+        t.options.direction = "bottom"; t.options.offset = [0, 16]; t.update();
+      } else if (t.options.direction === "bottom" && r.bottom > mr.bottom - 2) {
+        t.options.direction = "top"; t.options.offset = [0, -16]; t.update();
+      }
+    });
+  });
+  m.on("mouseover", () => {
+    endGrace();
+    if (pinned && pinned !== m) closePinned();
+    if (!pinned) {
+      if (hoverTip !== m) {
+        if (hoverTip) hoverTip.closeTooltip();
+        setTipDir(m);
+        m.openTooltip();
+        hoverTip = m;
+      }
+    }
+  });
+  m.on("mouseout", (e) => {
+    if (pinned) return;
+    const tip = m.getTooltip() && m.getTooltip().getElement();
+    const rel = e.originalEvent && e.originalEvent.relatedTarget;
+    if (tip && rel && tip.contains(rel)) return; // moving into the card keeps it open
+    if (graceOff && hoverTip === m) return;      // watcher already running
+    startGrace(m);
+  });
+  m.on("click", (e) => {
+    L.DomEvent.stop(e.originalEvent); // stopPropagation + preventDefault
+    if (pinned === m) { closePinned(); return; }   // second click toggles closed
+    closePinned();
+    if (hoverTip === m) hoverTip = null;
+    endGrace();
+    setTipDir(m);
+    m.openTooltip();
+    pinned = m;
+  });
+}
+
+/* open above the pin, or below when there isn't room */
+function setTipDir(m) {
+  const y = map.latLngToContainerPoint(m.getLatLng()).y;
+  const el = m.getTooltip() && m.getTooltip().getElement();
+  const h = (el && el.offsetHeight) || 430; // measured, or estimate before first open
+  const dir = y < h + 30 ? "bottom" : "top";
+  const t = m.getTooltip();
+  t.options.direction = dir;
+  t.options.offset = [0, dir === "top" ? -16 : 16];
+}
+
+function cardHTML(e) {
+  return `<span class="cat">${e.cat}</span>
+    <h4>${e.t}</h4>
+    <div class="meta">📅 ${e.d}<br>📍 ${e.v}</div>
+    <div class="row">
+      <span class="price ${e.free ? "free" : ""}">${e.p}</span>
+      <button class="book">Book tickets</button>
+    </div>`;
+}
+
+function marker(e) {
+  const m = L.marker(e.ll, {
+    icon: L.divIcon({ className: "", html: `<div class="pinwrap"><div class="pin"></div></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+  });
+  m.bindTooltip(`
+    <div class="tip">
+      <img src="${e.img}" alt="">
+      <div class="body">${cardHTML(e)}</div>
+    </div>`, { className: "os-tip", direction: "top", offset: [0, -16], opacity: 1, interactive: true, closeOnClick: false });
+  pinOnClick(m);
+  return m;
+}
+
+/* one pin per venue when several events share it; click through with the stepper */
+function venueMarker(group) {
+  let idx = 0;
+  const m = L.marker(group[0].ll, {
+    icon: L.divIcon({
+      className: "",
+      html: `<div class="pinwrap"><div class="pin"><b class="c">${group.length}</b></div></div>`,
+      iconSize: [0, 0], iconAnchor: [0, 0],
+    }),
+  });
+
+  const content = () => {
+    const byDate = new Map();
+    group.forEach((e, i) => {
+      const date = e.d.split(" · ")[0] || e.d;
+      if (!byDate.has(date)) byDate.set(date, []);
+      byDate.get(date).push(i);
+    });
+    return `
+    <div class="tip">
+      <img src="${group[idx].img}" alt="">
+      <div class="body">
+        <div class="step">
+          <button class="s-btn" data-s="-1" aria-label="Previous event">‹</button>
+          <span class="s-count">${idx + 1} / ${group.length}</span>
+          <button class="s-btn" data-s="1" aria-label="Next event">›</button>
+        </div>
+        ${cardHTML(group[idx])}
+        <div class="also">
+          <div class="also-h">Dates at this venue</div>
+          ${[...byDate.entries()].map(([date, items]) => `
+            <div class="also-date">${date}</div>
+            ${items.map((i) => `
+              <div class="also-row ${i === idx ? "cur" : ""}" data-i="${i}">
+                <span class="d">${group[i].d.split(" · ")[1] || ""}</span>
+                <span class="t2">${group[i].t}</span>
+                <span class="p">${group[i].p}</span>
+              </div>`).join("")}
+          `).join("")}
+        </div>
+      </div>
+    </div>`;
+  };
+
+  const wire = () => {
+    const el = m.getTooltip().getElement();
+    el.querySelectorAll(".s-btn").forEach((b) => {
+      b.onclick = (ev) => {
+        ev.stopPropagation(); ev.preventDefault(); // native event here, not Leaflet-wrapped
+        idx = (idx + Number(b.dataset.s) + group.length) % group.length;
+        m.getTooltip().setContent(content());
+        wire();
+      };
+    });
+    el.querySelectorAll(".also-row").forEach((row) => {
+      row.onclick = (ev) => {
+        ev.stopPropagation(); ev.preventDefault();
+        idx = Number(row.dataset.i);
+        m.getTooltip().setContent(content());
+        wire();
+      };
+    });
+  };
+
+  m.bindTooltip(content(), { className: "os-tip", direction: "top", offset: [0, -16], opacity: 1, interactive: true, closeOnClick: false });
+  m.on("tooltipopen", wire);
+  pinOnClick(m);
+  return m;
+}
+
+function visible() {
+  return EVENTS.filter((e) =>
+    e.day >= sel.from && e.day <= sel.to &&
+    (catSet.size === 0 || catSet.has(e.cat)) &&
+    priceMatch(e)
+  );
+}
+
+sel = { from: TODAY, to: TODAY + 13 };
+
+function render() {
+  pinned = null; // layers are about to be rebuilt
+  hoverTip = null;
+  endGrace();
+  layer.clearLayers();
+  const groups = new Map();
+  visible().forEach((e) => {
+    if (!groups.has(e.v)) groups.set(e.v, []);
+    groups.get(e.v).push(e);
+  });
+  groups.forEach((g) => layer.addLayer(g.length === 1 ? marker(g[0]) : venueMarker(g)));
+  const span = sel.to - sel.from;
+  const label = sel.from === sel.to
+    ? (sel.from === TODAY ? "today" : "day " + sel.from + " Dec")
+    : "Dec " + sel.from + "–" + sel.to;
+  document.querySelector(".result-count").innerHTML =
+    `<b>${visible().length}</b> events · ${label}${span ? " (" + (span + 1) + " days)" : ""} · within filters`;
+
+  // keep sidebar date controls in sync
+  const f = document.getElementById("fromD"), t = document.getElementById("toD");
+  if (document.activeElement !== f) f.value = dec(sel.from);
+  if (document.activeElement !== t) t.value = dec(sel.to);
+  document.getElementById("allBtn").classList.toggle("on", todayOnly());
+  document.querySelectorAll(".quick .chip").forEach((c) => {
+    const q = c.dataset.q;
+    c.classList.toggle("on", sel.from === TODAY && sel.to === (q === "today" ? TODAY : TODAY + (+q) - 1));
+  });
+
+  // sidebar filters + URL hash
+  document.querySelectorAll(".chips .chip[data-c]").forEach((chip) =>
+    chip.classList.toggle("on", catSet.has(chip.dataset.c))
+  );
+  document.querySelectorAll(".price button").forEach((b, i) =>
+    b.classList.toggle("on", ["any", "free", "mid", "high"][i] === priceSel)
+  );
+  history.replaceState(null, "", stateToHash());
+
+  // pager numbers: 7 days starting at the 5th + week*7
+  const start = DAY0 + week * 7;
+  const nums = document.getElementById("dayNums");
+  nums.innerHTML = "";
+  for (let d = start; d < start + 7 && d <= 31; d++) {
+    const wd = WD[(d + 1) % 7]; // Dec 6 2026 is a Sunday
+    const b = document.createElement("button");
+    b.innerHTML = `<small>${wd}</small><b>${d}</b>`;
+    if (d >= sel.from && d <= sel.to) b.classList.add("on");
+    b.onmousedown = (ev) => { ev.preventDefault(); dragging = true; dragFrom = d; sel = { from: d, to: d }; render(); };
+    b.onmouseenter = () => {
+      if (!dragging) return;
+      sel = { from: Math.min(dragFrom, d), to: Math.max(dragFrom, d) };
+      render();
+    };
+    b.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sel = { from: d, to: d }; render(); } };
+    nums.appendChild(b);
+  }
+  document.getElementById("prevW").disabled = week === 0;
+  document.getElementById("nextW").disabled = start + 7 > 31;
+}
+
+/* ---------- URL hash <-> filter state ---------- */
+function stateToHash() {
+  const d = sel.from === sel.to ? String(sel.from) : `${sel.from}-${sel.to}`;
+  const parts = [`d=${d}`];
+  if (catSet.size) parts.push(`c=${[...catSet].map(encodeURIComponent).join(",")}`);
+  if (priceSel !== "any") parts.push(`p=${priceSel}`);
+  return "#" + parts.join("&");
+}
+function applyHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const d = (h.get("d") || "").split("-").map(Number);
+  if (d[0] >= 1 && d[0] <= 31) {
+    const from = Math.min(31, Math.max(1, d[0]));
+    const to = d[1] >= 1 && d[1] <= 31 ? Math.min(31, d[1]) : from;
+    sel = { from: Math.min(from, to), to: Math.max(from, to) };
+  }
+  catSet = new Set((h.get("c") || "").split(",").filter(Boolean).map(decodeURIComponent).filter(c =>
+    [...document.querySelectorAll(".chip[data-c]")].some(ch => ch.dataset.c === c)
+  ));
+  priceSel = ["free", "mid", "high"].includes(h.get("p")) ? h.get("p") : "any";
+  render();
+}
+window.addEventListener("hashchange", applyHash);
+
+/* sidebar filter clicks */
+document.querySelectorAll(".chips .chip[data-c]").forEach((chip) => {
+  chip.onclick = () => {
+    catSet.has(chip.dataset.c) ? catSet.delete(chip.dataset.c) : catSet.add(chip.dataset.c);
+    render();
+  };
+});
+document.querySelectorAll(".price button").forEach((b, i) => {
+  b.onclick = () => { priceSel = ["any", "free", "mid", "high"][i]; render(); };
+});
+
+  // pager numbers: 7 days starting at 6 + week*7
+  const start = DAY0 + week * 7;
+  const nums = document.getElementById("dayNums");
+  nums.innerHTML = "";
+  for (let d = start; d < start + 7 && d <= 31; d++) {
+    const wd = WD[(d + 1) % 7]; // Dec 6 2026 is a Sunday
+    const b = document.createElement("button");
+    b.innerHTML = `<small>${wd}</small><b>${d}</b>`;
+    if (d >= sel.from && d <= sel.to) b.classList.add("on");
+    b.onmousedown = (ev) => { ev.preventDefault(); dragging = true; dragFrom = d; sel = { from: d, to: d }; render(); };
+    b.onmouseenter = () => {
+      if (!dragging) return;
+      sel = { from: Math.min(dragFrom, d), to: Math.max(dragFrom, d) };
+      render();
+    };
+    b.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sel = { from: d, to: d }; render(); } };
+    nums.appendChild(b);
+  }
+  document.getElementById("prevW").disabled = week === 0;
+  document.getElementById("nextW").disabled = start + 7 > 31;
+}
+
+function flipWeek(dir) {
+  week += dir;
+  render();
+}
+const prevB = document.getElementById("prevW"), nextB = document.getElementById("nextW");
+prevB.onmousedown = (e) => { e.preventDefault(); if (week > 0) { week--; render(); } };
+nextB.onmousedown = (e) => { e.preventDefault(); week++; render(); };
+/* while dragging a range, brushing an arrow flips the week so ranges can span weeks */
+prevB.onmouseenter = () => { if (dragging && week > 0) { week--; render(); } };
+nextB.onmouseenter = () => { if (dragging) { week++; render(); } };
+const dec = (d) => "2026-12-" + String(d).padStart(2, "0");
+const todayOnly = () => sel.from === TODAY && sel.to === TODAY;
+
+document.getElementById("allBtn").onclick = () => { sel = { from: TODAY, to: TODAY }; render(); };
+
+/* sidebar date controls */
+function setRange(from, to) {
+  sel = { from: Math.max(1, Math.min(31, from)), to: Math.max(1, Math.min(31, to)) };
+  if (sel.from > sel.to) [sel.from, sel.to] = [sel.to, sel.from];
+  render();
+}
+document.querySelectorAll(".quick .chip").forEach((c) => {
+  c.onclick = () => {
+    const q = c.dataset.q;
+    setRange(TODAY, q === "today" ? TODAY : TODAY + (+q) - 1);
+  };
+});
+["fromD", "toD"].forEach((id) => {
+  document.getElementById(id).onchange = (e) => {
+    const v = parseInt(e.target.value.split("-")[2], 10);
+    if (v) setRange(id === "fromD" ? v : sel.from, id === "toD" ? v : sel.to);
+  };
+});
+
+map.on("click", closePinned);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePinned(); });
+
+/* end of a drag anywhere = commit the range */
+window.addEventListener("mouseup", () => { if (dragging) { dragging = false; render(); } });
+
+/* ---------- locate me ---------- */
+let me = null;
+document.getElementById("locateBtn").onclick = () => {
+  const btn = document.getElementById("locateBtn");
+  btn.classList.add("spin");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      btn.classList.remove("spin");
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      if (me) map.removeLayer(me.group);
+      me = {
+        latlng: [lat, lng],
+        group: L.layerGroup([
+          L.circle([lat, lng], { radius: accuracy || 60, color: "#4d9dff", weight: 1, fillColor: "#4d9dff", fillOpacity: 0.15 }),
+          L.circleMarker([lat, lng], { radius: 7, color: "#fff", weight: 3, fillColor: "#4d9dff", fillOpacity: 1 }),
+        ]).addTo(map),
+      };
+      map.setView(me.latlng, 14);
+    },
+    () => {
+      btn.classList.remove("spin");
+      toast("Location unavailable — check browser permissions");
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+};
+
+function toast(msg) {
+  let t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+render();
+</script>
+</body>
+</html>
