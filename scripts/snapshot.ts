@@ -11,6 +11,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import https from "node:https";
+import { fillEventCoords } from "../lib/coords";
 import { geocodeEvents } from "../lib/geocode";
 import { scrapeOutsavvyEvents } from "../lib/scraper";
 import type { EventItem } from "../lib/types";
@@ -43,7 +44,10 @@ async function main(): Promise<void> {
     `[snapshot] nominatim status: ${nominatim.status} ${nominatim.status === 200 ? "OK" : "blocked — photon only"}`,
   );
 
-  const geocoded = await geocodeEvents(result.events as EventItem[]);
+  // Exact coordinates from the event pages (cached per event id);
+  // venue-name geocoding only as fallback for pages without coords.
+  const withPageCoords = await fillEventCoords(result.events as EventItem[]);
+  const geocoded = await geocodeEvents(withPageCoords);
   const withCoords = geocoded.filter((event) => event.lat !== null).length;
 
   await mkdir(`${ROOT}/data`, { recursive: true });

@@ -65,6 +65,30 @@ export interface ScrapeResult {
 }
 
 /**
+ * Exact venue coordinates live on each event page
+ * ("latitude": "51.58", "longitude": "-0.06"). No geocoder needed.
+ */
+export async function fetchEventPageCoords(url: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const html = await httpsGet(url);
+    const latMatch = html.match(/["']?latitude["']?\s*[:=]\s*["']?(-?\d{1,3}\.\d+)/i);
+    const lngMatch = html.match(/["']?longitude["']?\s*[:=]\s*["']?(-?\d{1,3}\.\d+)/i);
+    if (!latMatch || !lngMatch) return null;
+    const lat = Number(latMatch[1]);
+    const lng = Number(lngMatch[1]);
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { lat, lng };
+  } catch (error) {
+    console.warn(`[coords] page fetch failed for ${url}: ${describeError(error)}`);
+    return null;
+  }
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 120) : String(error);
+}
+
+/**
  * Scrape the public OutSavvy listings page. Runs at build time only —
  * the deployed site is fully static and never touches outsavvy.com.
  */

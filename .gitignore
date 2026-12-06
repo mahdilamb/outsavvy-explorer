@@ -42,3 +42,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# per-event page coordinate cache (see README: dev mode)
+/data/eventcoords.json
