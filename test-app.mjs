@@ -6,7 +6,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
 
 // fresh context: seed IDB from bundled, then reload to see the cache hit
-await page.goto("http://localhost:4173/");
+await page.goto("http://localhost:4173/outsavvy-explorer/");
 await page.waitForTimeout(2500);
 console.log("pins:", await page.locator(".pinwrap").count());
 console.log("first-visit note:", (await page.locator(".build-note").textContent()).trim());
