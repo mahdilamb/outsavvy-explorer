@@ -122,8 +122,8 @@ export function createPinsController(map: LeafletMap): PinsController {
       if (!el) return;
       for (const type of ["click", "dblclick", "mousedown", "contextmenu"] as const) {
         el.addEventListener(type, (ev) => {
-          ev.stopPropagation();
-          ev.preventDefault();
+          ev.stopPropagation(); // keep clicks away from the map (click-off close)
+          if (type !== "click") ev.preventDefault(); // never kill <a> navigation
         });
       }
       if (group.length > 1) wireStepper(marker, group);
