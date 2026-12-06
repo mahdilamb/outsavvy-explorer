@@ -15,10 +15,10 @@ const TODAY = 5; // demo window starts Dec 5
 const LAST_DAY = 31;
 
 /**
- * The bottom pager: `« ‹ 6 7 8 9 10 11 12 › »`.
- * Click a day = single day; click-and-drag = date range, which can extend
- * across weeks by brushing the ‹/› arrows mid-drag. «/» jump to the first
- * and last day of the selection.
+ * The bottom pager: `« ‹ 5 6 7 8 9 10 11 › »`.
+ * Click a day = single day; click-and-drag = date range, extendable across
+ * weeks by brushing ‹/› mid-drag. The chevrons shift the selection:
+ * ‹/› move it by one day, «/» by one week — the pager window follows.
  */
 export function DayPager({ filters, onSetRange }: DayPagerProps) {
   const maxWeek = Math.floor((LAST_DAY - TODAY) / 7);
@@ -41,24 +41,33 @@ export function DayPager({ filters, onSetRange }: DayPagerProps) {
   const select = (day: number): void =>
     onSetRange(Math.min(dragFrom ?? day, day), Math.max(dragFrom ?? day, day));
 
+  /** Move the whole selection by `delta` days; window follows the new start. */
+  const shift = (delta: number): void => {
+    const from = filters.from + delta;
+    const to = filters.to + delta;
+    if (from < 1 || to > LAST_DAY) return;
+    onSetRange(from, to);
+    setWeek(weekOf(from));
+  };
+
   return (
     <div className="days">
       <button
         className="nav"
-        aria-label="Jump to selection start"
-        disabled={week === weekOf(filters.from)}
-        onClick={() => setWeek(weekOf(filters.from))}
+        aria-label="Selection back one week"
+        disabled={filters.from - 7 < 1}
+        onClick={() => shift(-7)}
         onMouseEnter={() => {
-          if (dragFrom !== null) setWeek(weekOf(filters.from));
+          if (dragFrom !== null && week > 0) setWeek((w) => w - 1);
         }}
       >
         «
       </button>
       <button
         className="nav"
-        aria-label="Previous week"
-        disabled={week === 0}
-        onClick={() => setWeek((w) => w - 1)}
+        aria-label="Selection back one day"
+        disabled={filters.from === 1}
+        onClick={() => shift(-1)}
         onMouseEnter={() => {
           if (dragFrom !== null && week > 0) setWeek((w) => w - 1);
         }}
@@ -92,9 +101,9 @@ export function DayPager({ filters, onSetRange }: DayPagerProps) {
       </div>
       <button
         className="nav"
-        aria-label="Next week"
-        disabled={week === maxWeek}
-        onClick={() => setWeek((w) => w + 1)}
+        aria-label="Selection forward one day"
+        disabled={filters.to === LAST_DAY}
+        onClick={() => shift(1)}
         onMouseEnter={() => {
           if (dragFrom !== null && week < maxWeek) setWeek((w) => w + 1);
         }}
@@ -103,11 +112,11 @@ export function DayPager({ filters, onSetRange }: DayPagerProps) {
       </button>
       <button
         className="nav"
-        aria-label="Jump to selection end"
-        disabled={week === weekOf(filters.to)}
-        onClick={() => setWeek(weekOf(filters.to))}
+        aria-label="Selection forward one week"
+        disabled={filters.to + 7 > LAST_DAY}
+        onClick={() => shift(7)}
         onMouseEnter={() => {
-          if (dragFrom !== null) setWeek(weekOf(filters.to));
+          if (dragFrom !== null && week < maxWeek) setWeek((w) => w + 1);
         }}
       >
         »
