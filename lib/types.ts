@@ -56,7 +56,9 @@ export interface Filters {
   /** Empty list = no category filter. */
   categories: Category[];
   price: PriceBand;
+  /** Free-text filter over title, venue and category; empty = no filter. */
+  query: string;
 }
 
 /** Where the events payload came from, surfaced in the UI footer. */
-export type EventSource = "network" | "indexeddb" | "bundled" | "mock";
+export type EventSource = "indexeddb" | "bundled";

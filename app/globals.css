@@ -83,6 +83,8 @@ main { flex: 1; position: relative; }
   box-shadow: 0 12px 40px #000a; pointer-events: auto;
 }
 .tip img { width: 100%; height: 118px; object-fit: cover; display: block; }
+.tip a.img-link { display: block; }
+.tip a.img-link:hover img { filter: brightness(1.12); }
 .tip .body { padding: 11px 12px 12px; }
 .tip .cat {
   display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
@@ -90,14 +92,8 @@ main { flex: 1; position: relative; }
 }
 .tip h4 { font-size: 14.5px; line-height: 1.25; margin-bottom: 6px; color: #fff; }
 .tip .meta { font-size: 12px; color: var(--muted); line-height: 1.55; }
-.tip .row { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; }
-.tip .price { font-weight: 700; font-size: 13.5px; }
-.tip .price.free { color: #2ee6a8; }
-.tip .book {
-  background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; border: none;
-  padding: 7px 13px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-  text-decoration: none;
-}
+.tip .price-line { font-weight: 700; font-size: 13.5px; margin-top: 9px; }
+.tip .price-line.free { color: #2ee6a8; }
 .tip .step { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
 .tip .s-count { font-size: 11px; font-weight: 700; color: var(--muted); }
 .tip .s-btn {

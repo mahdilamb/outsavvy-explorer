@@ -2,7 +2,7 @@ import type { EventItem, Filters, PriceBand } from "./types";
 
 /** The app opens showing the next two weeks from "today". */
 export function defaultFilters(today: DayOfWindow): Filters {
-  return { from: today, to: today + 13, categories: [], price: "any" };
+  return { from: today, to: today + 13, categories: [], price: "any", query: "" };
 }
 
 /** In the demo window "today" is a December day-of-month. */
@@ -33,16 +33,21 @@ function matchesPriceBand(event: EventItem, price: PriceBand): boolean {
 
 export function applyFilters(events: EventItem[], filters: Filters): EventItem[] {
   const categories = new Set(filters.categories);
+  const query = filters.query.trim().toLowerCase();
   return events.filter(
     (event) =>
       event.day >= filters.from &&
       event.day <= filters.to &&
       (categories.size === 0 || categories.has(event.category)) &&
-      matchesPriceBand(event, filters.price),
+      matchesPriceBand(event, filters.price) &&
+      (query === "" ||
+        event.title.toLowerCase().includes(query) ||
+        event.venue.toLowerCase().includes(query) ||
+        event.category.toLowerCase().includes(query)),
   );
 }
 
-/** Serialize filters to a URL hash fragment, e.g. "#d=5-18&c=Drag,Social&p=free". */
+/** Serialize filters to a URL hash fragment, e.g. "#d=5-18&c=Drag,Social&p=free&q=yoga". */
 export function filtersToHash(filters: Filters): string {
   const range = filters.from === filters.to ? String(filters.from) : `${filters.from}-${filters.to}`;
   const parts = [`d=${range}`];
@@ -50,6 +55,7 @@ export function filtersToHash(filters: Filters): string {
     parts.push(`c=${filters.categories.map(encodeURIComponent).join(",")}`);
   }
   if (filters.price !== "any") parts.push(`p=${filters.price}`);
+  if (filters.query.trim() !== "") parts.push(`q=${encodeURIComponent(filters.query.trim())}`);
   return `#${parts.join("&")}`;
 }
 
@@ -75,7 +81,7 @@ export function hashToFilters(hash: string): Filters | null {
   const priceParam = params.get("p");
   const price: PriceBand = isPriceBand(priceParam) ? priceParam : "any";
 
-  return { from, to, categories, price };
+  return { from, to, categories, price, query: params.get("q") ?? "" };
 }
 
 const KNOWN_CATEGORIES = new Set<string>([

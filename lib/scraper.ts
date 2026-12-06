@@ -1,9 +1,54 @@
 import * as cheerio from "cheerio";
+import https from "node:https";
+import zlib from "node:zlib";
 import type { Category, EventItem } from "./types";
 
 const LISTINGS_URL = "https://www.outsavvy.com/events";
 const USER_AGENT =
   "OutSavvyExplorer/0.1 (personal demo; contact via github) +https://github.com/mahdilamb/outsavvy-explorer";
+
+/**
+ * Fetch via node:https — deliberately NOT the global fetch, which Next.js
+ * patches at build time and which fails on this large response
+ * ("Invariant: No cached response" + status-invariant errors).
+ */
+function httpsGet(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = https.get(
+      url,
+      { headers: { "User-Agent": USER_AGENT, "Accept-Encoding": "gzip, deflate" } },
+      (response) => {
+        if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400) {
+          const location = response.headers.location;
+          response.destroy();
+          if (location) {
+            resolve(httpsGet(new URL(location, url).toString()));
+            return;
+          }
+        }
+        if ((response.statusCode ?? 500) >= 400) {
+          response.destroy();
+          reject(new Error(`OutSavvy responded ${response.statusCode} for ${url}`));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          const body = Buffer.concat(chunks);
+          const encoding = response.headers["content-encoding"];
+          try {
+            if (encoding === "gzip") resolve(zlib.gunzipSync(body).toString("utf8"));
+            else if (encoding === "deflate") resolve(zlib.inflateSync(body).toString("utf8"));
+            else resolve(body.toString("utf8"));
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }
+        });
+      },
+    );
+    request.on("error", reject);
+  });
+}
 
 /** Card selectors — the listing markup is stable server-rendered HTML. */
 const CARD = "div.event-feed";
@@ -24,15 +69,7 @@ export interface ScrapeResult {
  * the deployed site is fully static and never touches outsavvy.com.
  */
 export async function scrapeOutsavvyEvents(): Promise<ScrapeResult> {
-  const response = await fetch(LISTINGS_URL, {
-    headers: { "User-Agent": USER_AGENT },
-    // Default Next fetch caching: the scrape happens at build time and the
-    // result is baked into the static export.
-  });
-  if (!response.ok) {
-    throw new Error(`OutSavvy responded ${response.status} for ${LISTINGS_URL}`);
-  }
-  const html = await response.text();
+  const html = await httpsGet(LISTINGS_URL);
   return parseListingHtml(html);
 }
 

@@ -176,10 +176,16 @@ export function createPinsController(map: LeafletMap): PinsController {
       <span class="cat">${escapeHtml(event.category)}</span>
       <h4>${escapeHtml(event.title)}</h4>
       <div class="meta">📅 ${escapeHtml(event.dateLabel)}<br>📍 ${escapeHtml(event.venue)}</div>
-      <div class="row">
-        <span class="price ${freeClass}">${escapeHtml(event.priceLabel)}</span>
-        <a class="book" href="${escapeHtml(event.url)}" target="_blank" rel="noreferrer">Book tickets</a>
-      </div>`;
+      <div class="price-line ${freeClass}">${escapeHtml(event.priceLabel)}</div>`;
+  }
+
+  /** The card image links straight to the event page on outsavvy.com. */
+  function imageHtml(event: EventItem): string {
+    if (!event.imageUrl) return "";
+    return `
+      <a class="img-link" href="${escapeHtml(event.url)}" target="_blank" rel="noreferrer" title="Open event page">
+        <img src="${escapeHtml(event.imageUrl)}" alt="">
+      </a>`;
   }
 
   function clusterContent(group: EventItem[], index: { current: number }): string {
@@ -187,7 +193,7 @@ export function createPinsController(map: LeafletMap): PinsController {
     const byDate = groupByDate(group);
     return `
       <div class="tip">
-        <img src="${escapeHtml(current.imageUrl ?? "")}" alt="">
+        ${imageHtml(current)}
         <div class="body">
           <div class="step">
             <button class="s-btn" data-s="-1" aria-label="Previous event">‹</button>
@@ -254,7 +260,7 @@ export function createPinsController(map: LeafletMap): PinsController {
       icon: L.divIcon({ className: "", html: PIN_HTML, iconSize: [0, 0], iconAnchor: [0, 0] }),
     });
     marker.bindTooltip(
-      `<div class="tip"><img src="${escapeHtml(event.imageUrl ?? "")}" alt=""><div class="body">${cardHtml(event)}</div></div>`,
+      `<div class="tip">${imageHtml(event)}<div class="body">${cardHtml(event)}</div></div>`,
       { className: "os-tip", direction: "top", offset: [0, -16], opacity: 1, interactive: true, closeOnClick: false },
     );
     attachPinBehaviour(marker, [event]);

@@ -6,6 +6,7 @@ interface FilterSidebarProps {
   filters: Filters;
   resultCount: number;
   dateLabel: string;
+  onSearch: (query: string) => void;
   onToggleCategory: (category: Category) => void;
   onPrice: (price: PriceBand) => void;
   onDateRange: (from: number, to: number) => void;
@@ -46,7 +47,12 @@ export function FilterSidebar(props: FilterSidebarProps) {
       </div>
 
       <div className="search">
-        <input placeholder="Search events, venues, DJs…" aria-label="Search" />
+        <input
+          placeholder="Search events, venues, DJs…"
+          aria-label="Search"
+          value={filters.query}
+          onChange={(e) => props.onSearch(e.target.value)}
+        />
       </div>
 
       <div className="section">

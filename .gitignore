@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# local dev caches (see README: dev mode pulls/geocodes are cached here)
+/data/geocache.json
+
 # production
 /build
 

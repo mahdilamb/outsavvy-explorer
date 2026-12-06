@@ -23,11 +23,17 @@ export default function EventMap({ events, locateSignal }: { events: EventItem[]
 
       if (disposed || !containerRef.current) return;
       const map = L.map(containerRef.current, { zoomControl: false }).setView([51.525, -0.09], 12);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      // The key must be part of the URL itself — Leaflet does not forward
+      // unknown options as query params, and CARTO serves degraded tiles
+      // to keyless requests.
+      const cartoKey = process.env.NEXT_PUBLIC_CARTO_KEY;
+      const tileUrl =
+        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" +
+        (cartoKey ? `?key=${cartoKey}` : "");
+      L.tileLayer(tileUrl, {
         attribution: "© OpenStreetMap © CARTO",
         subdomains: "abcd",
         maxZoom: 20,
-        key: process.env.NEXT_PUBLIC_CARTO_KEY,
       }).addTo(map);
       L.control.zoom({ position: "bottomright" }).addTo(map);
 

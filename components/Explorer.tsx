@@ -25,10 +25,10 @@ interface ExplorerProps {
 
 export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps) {
   const { filters, update } = useHashFilters(TODAY);
-  const [loaded, setLoaded] = useState<LoadedEvents>({ events: bundledEvents, source: "network" });
+  const [loaded, setLoaded] = useState<LoadedEvents>({ events: bundledEvents, source: "bundled" });
   const [locateSignal, setLocateSignal] = useState(0);
 
-  // Hydrate: IndexedDB → /data/events.json → bundled fallback.
+  // Hydrate: IndexedDB only — bundled dataset seeds the cache on first visit.
   useEffect(() => {
     let cancelled = false;
     void loadEvents(bundledEvents).then((result) => {
@@ -59,6 +59,7 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
         filters={filters}
         resultCount={filtered.length}
         dateLabel={`${rangeLabel}${span ? ` (${span + 1} days)` : ""}`}
+        onSearch={(query) => update({ query })}
         onToggleCategory={(category: Category) =>
           update((current) => ({
             categories: current.categories.includes(category)
@@ -69,7 +70,7 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
         onPrice={(price: PriceBand) => update({ price })}
         onDateRange={(from, to) => update({ from, to })}
         onQuickRange={(days) => update({ from: TODAY, to: days === 0 ? TODAY : TODAY + days - 1 })}
-        onClear={() => update({ from: TODAY, to: TODAY + 13, categories: [], price: "any" })}
+        onClear={() => update({ from: TODAY, to: TODAY + 13, categories: [], price: "any", query: "" })}
       />
 
       <main>
@@ -83,11 +84,7 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
       <div className="build-note">
         {loaded.source === "indexeddb"
           ? `Loaded from IndexedDB cache (saved ${new Date(loaded.cachedAt ?? 0).toLocaleString()})`
-          : loaded.source === "network"
-            ? "Loaded from build dataset"
-            : loaded.source === "bundled"
-              ? `Offline — using bundled fallback (${bundledSource})`
-              : ""}
+          : `First visit — caching the build dataset (${bundledSource}) in IndexedDB`}
       </div>
     </>
   );
