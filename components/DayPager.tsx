@@ -15,11 +15,13 @@ const TODAY = 5; // demo window starts Dec 5
 const LAST_DAY = 31;
 
 /**
- * The bottom pager: `Today | ‹ 6 7 8 9 10 11 12 ›`.
+ * The bottom pager: `« ‹ 6 7 8 9 10 11 12 › »`.
  * Click a day = single day; click-and-drag = date range, which can extend
- * across weeks by brushing the ‹/› arrows mid-drag.
+ * across weeks by brushing the ‹/› arrows mid-drag. «/» jump to the first
+ * and last day of the selection.
  */
 export function DayPager({ filters, onSetRange }: DayPagerProps) {
+  const maxWeek = Math.floor((LAST_DAY - TODAY) / 7);
   const [week, setWeek] = useState(0);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
 
@@ -35,16 +37,23 @@ export function DayPager({ filters, onSetRange }: DayPagerProps) {
   const days: number[] = [];
   for (let day = start; day < start + 7 && day <= LAST_DAY; day++) days.push(day);
 
+  const weekOf = (day: number): number => Math.max(0, Math.min(maxWeek, Math.floor((day - TODAY) / 7)));
   const select = (day: number): void =>
     onSetRange(Math.min(dragFrom ?? day, day), Math.max(dragFrom ?? day, day));
-  const isToday = filters.from === filters.to && filters.from === TODAY;
 
   return (
     <div className="days">
-      <button className={`nav all${isToday ? " on" : ""}`} title="Show today's events" onClick={() => onSetRange(TODAY, TODAY)}>
-        Today
+      <button
+        className="nav"
+        aria-label="Jump to selection start"
+        disabled={week === weekOf(filters.from)}
+        onClick={() => setWeek(weekOf(filters.from))}
+        onMouseEnter={() => {
+          if (dragFrom !== null) setWeek(weekOf(filters.from));
+        }}
+      >
+        «
       </button>
-      <span className="sep" />
       <button
         className="nav"
         aria-label="Previous week"
@@ -84,13 +93,24 @@ export function DayPager({ filters, onSetRange }: DayPagerProps) {
       <button
         className="nav"
         aria-label="Next week"
-        disabled={start + 7 > LAST_DAY}
+        disabled={week === maxWeek}
         onClick={() => setWeek((w) => w + 1)}
         onMouseEnter={() => {
-          if (dragFrom !== null) setWeek((w) => w + 1);
+          if (dragFrom !== null && week < maxWeek) setWeek((w) => w + 1);
         }}
       >
         ›
+      </button>
+      <button
+        className="nav"
+        aria-label="Jump to selection end"
+        disabled={week === weekOf(filters.to)}
+        onClick={() => setWeek(weekOf(filters.to))}
+        onMouseEnter={() => {
+          if (dragFrom !== null) setWeek(weekOf(filters.to));
+        }}
+      >
+        »
       </button>
     </div>
   );

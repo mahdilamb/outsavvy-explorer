@@ -130,19 +130,22 @@ main { flex: 1; position: relative; }
   border: none; background: none; color: var(--muted); font: inherit; cursor: pointer;
   display: grid; place-items: center; border-radius: 50%;
 }
-.days .nav { width: 30px; height: 30px; font-size: 17px; }
+.days .nav { width: 30px; height: 30px; font-size: 15px; }
 .days .nav:hover { background: #ffffff14; color: var(--text); }
-.days .nav.all { width: auto; padding: 0 12px; height: 30px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
-.days .nav.all.on { background: #fff; color: var(--ink); }
 .days .nav:disabled { opacity: .3; cursor: default; background: none; color: var(--muted); }
 .days .nums { display: flex; gap: 2px; }
 .days .nums button { width: 34px; height: 34px; flex-direction: column; line-height: 1; user-select: none; }
 .days .nums button small { font-size: 9px; text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
 .days .nums button b { font-size: 13.5px; }
 .days .nums button:hover { background: #ffffff14; color: var(--text); }
-.days .nums button.on { background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; }
+/* selected day = squircle (superellipse where supported, rounded square fallback) */
+.days .nums button.on {
+  background: linear-gradient(135deg, var(--pink), var(--purple));
+  color: #fff;
+  border-radius: 11px;
+  corner-shape: superellipse(4);
+}
 .days .nums button.on small { opacity: .9; }
-.days .sep { flex: none; width: 1px; height: 20px; background: #ffffff2b; }
 
 /* ---------- Locate me ---------- */
 .locate {
