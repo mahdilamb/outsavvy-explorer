@@ -19,6 +19,9 @@ next build                ← reads the snapshot, zero network requests
 
 ### Dev mode
 
+`npm run dev` → **http://localhost:3000/outsavvy-explorer/** (the Pages
+`basePath` applies in dev too — `/` is expected to 404).
+
 `next dev` works exactly like the build: it reads the committed snapshot feed
 (`data/events-snapshot.json`), so hot reloads never hit OutSavvy or the
 geocoders.
