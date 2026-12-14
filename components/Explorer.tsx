@@ -25,13 +25,16 @@ interface ExplorerProps {
 export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps) {
   const { filters, update } = useHashFilters();
   const [loaded, setLoaded] = useState<LoadedEvents>({ events: bundledEvents, source: "bundled" });
+  const [hydrating, setHydrating] = useState(true);
   const [locateSignal, setLocateSignal] = useState(0);
 
   // Hydrate: IndexedDB only — bundled dataset seeds the cache on first visit.
   useEffect(() => {
     let cancelled = false;
     void loadEvents(bundledEvents).then((result) => {
-      if (!cancelled) setLoaded(result);
+      if (cancelled) return;
+      setLoaded(result);
+      setHydrating(false);
     });
     return () => {
       cancelled = true;
@@ -79,6 +82,17 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
 
       <main>
         <EventMap events={filtered} locateSignal={locateSignal} />
+        {hydrating && (
+          <div className="loading-overlay" role="status">
+            <div className="spinner" />
+            <span>Loading events…</span>
+          </div>
+        )}
+        {!hydrating && filtered.length === 0 && (
+          <div className="loading-overlay muted" role="status">
+            <span>No events match these filters</span>
+          </div>
+        )}
         <button className="locate" title="Find my location" onClick={() => setLocateSignal((n) => n + 1)}>
           ◎
         </button>

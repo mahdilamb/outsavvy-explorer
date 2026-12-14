@@ -13,6 +13,8 @@ interface CachedEnvelope<T> {
   value: T;
   /** Epoch ms when the entry was written. */
   savedAt: number;
+  /** Identifies the shape/content of `value` — mismatch means stale. */
+  fingerprint?: string;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -54,9 +56,9 @@ export async function cacheGet<T>(key: string): Promise<CachedEnvelope<T> | null
   }
 }
 
-export async function cachePut<T>(key: string, value: T): Promise<void> {
+export async function cachePut<T>(key: string, value: T, fingerprint?: string): Promise<void> {
   try {
-    const envelope: CachedEnvelope<T> = { key, value, savedAt: Date.now() };
+    const envelope: CachedEnvelope<T> = { key, value, savedAt: Date.now(), fingerprint };
     await withStore("readwrite", (store) => store.put(envelope) as IDBRequest<IDBValidKey>);
   } catch {
     // ignore — the app degrades to the bundled dataset
