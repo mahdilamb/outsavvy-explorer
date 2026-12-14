@@ -23,6 +23,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The build fetches coordinates for new event pages and caches them in
+      # gitignored files; keep them across deploys so repeat builds stay fast.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/eventcoords.json
+            data/geocache.json
+          key: outsavvy-data-cache-${{ github.run_id }}
+          restore-keys: |
+            outsavvy-data-cache-
       - run: npm ci
       - name: Build static site (scrapes OutSavvy at build time)
         run: npm run build
