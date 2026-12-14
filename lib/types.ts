@@ -5,8 +5,8 @@
  * so everything here is JSON-serialisable.
  */
 
-/** Demo window: the scrape is parsed into "day of December" numbers (1–31). */
-export type DayOfMonth = number;
+/** An event date, e.g. "2026-12-14" (ISO, local-time semantics). */
+export type IsoDate = string;
 
 export const CATEGORIES = [
   "Drag",
@@ -32,8 +32,8 @@ export interface EventItem {
   category: Category;
   /** Human label, e.g. "Sat 6 Dec · 10pm–4am". */
   dateLabel: string;
-  /** Parsed day-of-month within the demo window. */
-  day: DayOfMonth;
+  /** ISO date (YYYY-MM-DD) of the event's first listed date. */
+  date: IsoDate;
   venue: string;
   city: string;
   /** Map coordinates; null until geocoded (pin skipped until then). */
@@ -50,9 +50,9 @@ export interface EventItem {
 }
 
 export interface Filters {
-  /** Inclusive day-of-month range. */
-  from: DayOfMonth;
-  to: DayOfMonth;
+  /** Inclusive date range (ISO). */
+  from: IsoDate;
+  to: IsoDate;
   /** Empty list = no category filter. */
   categories: Category[];
   price: PriceBand;

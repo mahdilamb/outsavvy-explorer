@@ -358,7 +358,7 @@ function groupByVenue(events: EventItem[]): Map<string, EventItem[]> {
   }
   // Stable, date-ordered lineup within each venue.
   for (const group of groups.values()) {
-    group.sort((a, b) => a.day - b.day || a.title.localeCompare(b.title));
+    group.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   }
   return groups;
 }

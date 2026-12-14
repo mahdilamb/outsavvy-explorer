@@ -1,5 +1,6 @@
 "use client";
 
+import { todayIso, type IsoDate } from "@/lib/dates";
 import { CATEGORIES, type Category, type Filters, type PriceBand } from "@/lib/types";
 
 interface FilterSidebarProps {
@@ -9,7 +10,7 @@ interface FilterSidebarProps {
   onSearch: (query: string) => void;
   onToggleCategory: (category: Category) => void;
   onPrice: (price: PriceBand) => void;
-  onDateRange: (from: number, to: number) => void;
+  onDateRange: (from: IsoDate, to: IsoDate) => void;
   onQuickRange: (days: number) => void; // 0 = today
   onClear: () => void;
 }
@@ -27,15 +28,14 @@ const QUICK_RANGES: ReadonlyArray<{ days: number; label: string }> = [
   { days: 14, label: "Next 2 weeks" },
 ];
 
-/** December dates in the demo window; "YYYY-12-DD" feeds the native date inputs. */
-const isoDate = (day: number): string => `2026-12-${String(day).padStart(2, "0")}`;
-const parseDay = (value: string): number | null => {
-  const day = Number(value.split("-")[2]);
-  return Number.isInteger(day) && day >= 1 && day <= 31 ? day : null;
-};
+/** Native date inputs already emit ISO dates. */
+function parseIsoInput(value: string): IsoDate | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
 
 export function FilterSidebar(props: FilterSidebarProps) {
   const { filters, resultCount, dateLabel } = props;
+  const today = todayIso();
 
   return (
     <aside>
@@ -61,7 +61,7 @@ export function FilterSidebar(props: FilterSidebarProps) {
           {QUICK_RANGES.map(({ days, label }) => (
             <span
               key={label}
-              className={`chip${isActive(filters, days) ? " on" : ""}`}
+              className={`chip${isActive(filters, days, today) ? " on" : ""}`}
               onClick={() => props.onQuickRange(days)}
             >
               {label}
@@ -71,21 +71,21 @@ export function FilterSidebar(props: FilterSidebarProps) {
         <div className="date-row">
           <input
             type="date"
-            value={isoDate(filters.from)}
+            value={filters.from}
             aria-label="From date"
             onChange={(e) => {
-              const day = parseDay(e.target.value);
-              if (day) props.onDateRange(Math.min(day, filters.to), Math.max(day, filters.to));
+              const from = parseIsoInput(e.target.value);
+              if (from) props.onDateRange(from < filters.to ? from : filters.to, filters.to);
             }}
           />
           <span className="dash">–</span>
           <input
             type="date"
-            value={isoDate(filters.to)}
+            value={filters.to}
             aria-label="To date"
             onChange={(e) => {
-              const day = parseDay(e.target.value);
-              if (day) props.onDateRange(Math.min(filters.from, day), Math.max(filters.from, day));
+              const to = parseIsoInput(e.target.value);
+              if (to) props.onDateRange(filters.from, to > filters.from ? to : filters.from);
             }}
           />
         </div>
@@ -126,19 +126,24 @@ export function FilterSidebar(props: FilterSidebarProps) {
         ✕ Clear all filters
       </button>
       <div className="foot">
-        Events scraped from outsavvy.com at build time · cached in IndexedDB.
+        Events fetched at build time from outsavvy.com · cached in IndexedDB.
         <br />
-        Venues geocoded via OpenStreetMap.
+        Coordinates from the event pages themselves.
       </div>
     </aside>
   );
 }
 
-function isActive(filters: Filters, days: number): boolean {
-  return days === 0
-    ? filters.from === filters.to && filters.from === TODAY
-    : filters.from === TODAY && filters.to === TODAY + days - 1;
+function isActive(filters: Filters, days: number, today: IsoDate): boolean {
+  const to = days === 0 ? today : addDaysLocal(today, days - 1);
+  return filters.from === (days === 0 ? today : today) && filters.to === to;
 }
 
-/** Demo window: "today" is Dec 5. */
-const TODAY = 5;
+function addDaysLocal(iso: IsoDate, days: number): IsoDate {
+  const date = new Date(`${iso}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}

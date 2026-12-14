@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import https from "node:https";
 import zlib from "node:zlib";
 import type { Category, EventItem } from "./types";
+import { toIso, type IsoDate } from "./dates";
 
 const LISTINGS_URL = "https://www.outsavvy.com/events";
 const USER_AGENT =
@@ -116,8 +117,8 @@ export function parseListingHtml(html: string): ScrapeResult {
       return;
     }
 
-    const day = parseDay(dateLabel);
-    if (day === null) {
+    const date = parseDate(dateLabel);
+    if (!date) {
       skipped += 1;
       return;
     }
@@ -128,7 +129,7 @@ export function parseListingHtml(html: string): ScrapeResult {
       url: absolute(link),
       category: guessCategory(title),
       dateLabel: stripOtherDates(dateLabel),
-      day,
+      date,
       venue: venue || "Venue TBC",
       city: parseCity(venue),
       lat: null, // geocoded separately (see lib/geocode.ts)
@@ -144,12 +145,20 @@ export function parseListingHtml(html: string): ScrapeResult {
   return { events: events.map(withDerivedPrices), skipped };
 }
 
-/** "Sunday 6th December 2026 (+ 15 other dates)" → 6 */
-function parseDay(dateLabel: string): number | null {
-  const match = dateLabel.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);
+const MONTHS: Readonly<Record<string, number>> = {
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+};
+
+/** "Sunday 6th December 2026 (+ 15 other dates)" → "2026-12-06" */
+function parseDate(dateLabel: string): IsoDate | null {
+  const match = dateLabel.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})\b/);
   if (!match) return null;
   const day = Number(match[1]);
-  return day >= 1 && day <= 31 ? day : null;
+  const month = MONTHS[match[2].toLowerCase()];
+  const year = Number(match[3]);
+  if (!month || day < 1 || day > 31) return null;
+  return toIso(new Date(year, month - 1, day));
 }
 
 function stripOtherDates(dateLabel: string): string {

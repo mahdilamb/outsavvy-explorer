@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { DayPager } from "./DayPager";
 import { FilterSidebar } from "./FilterSidebar";
-import { applyFilters } from "@/lib/filters";
+import { applyFilters, defaultFilters } from "@/lib/filters";
 import { loadEvents, type LoadedEvents } from "@/lib/load-events";
 import { useHashFilters } from "@/lib/use-hash-filters";
-import type { Category, EventItem, PriceBand } from "@/lib/types";
+import { todayIso } from "@/lib/dates";
+import type { Category, EventItem, IsoDate, PriceBand } from "@/lib/types";
 
 /** Leaflet needs `window` — load the map client-side only. */
 const EventMap = dynamic(() => import("./EventMap"), {
@@ -15,16 +16,14 @@ const EventMap = dynamic(() => import("./EventMap"), {
   loading: () => <div id="map" className="map-loading" />,
 });
 
-const TODAY = 5; // demo window: "today" is Dec 5
-
 interface ExplorerProps {
-  /** Build-time dataset — the last-resort fallback if IDB + network both miss. */
+  /** Build-time dataset — the last-resort fallback if IDB is empty. */
   bundledEvents: EventItem[];
   bundledSource: string;
 }
 
 export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps) {
-  const { filters, update } = useHashFilters(TODAY);
+  const { filters, update } = useHashFilters();
   const [loaded, setLoaded] = useState<LoadedEvents>({ events: bundledEvents, source: "bundled" });
   const [locateSignal, setLocateSignal] = useState(0);
 
@@ -42,12 +41,14 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
   const filtered = useMemo(() => applyFilters(loaded.events, filters), [loaded.events, filters]);
 
   const rangeLabel =
-    filters.from === filters.to
-      ? filters.from === TODAY
-        ? "today"
-        : `day ${filters.from} Dec`
-      : `Dec ${filters.from}–${filters.to}`;
-  const span = filters.to - filters.from;
+    filters.from === filters.to ? filters.from : `${filters.from} → ${filters.to}`;
+  const spanDays = Math.round(
+    (new Date(`${filters.to}T12:00:00`).getTime() - new Date(`${filters.from}T12:00:00`).getTime()) /
+      86_400_000,
+  ) + 1;
+
+  const setRange = (from: IsoDate, to: IsoDate): void =>
+    update(from <= to ? { from, to } : { from: to, to: from });
 
   return (
     <>
@@ -58,7 +59,7 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
       <FilterSidebar
         filters={filters}
         resultCount={filtered.length}
-        dateLabel={`${rangeLabel}${span ? ` (${span + 1} days)` : ""}`}
+        dateLabel={`${rangeLabel} (${spanDays} day${spanDays === 1 ? "" : "s"})`}
         onSearch={(query) => update({ query })}
         onToggleCategory={(category: Category) =>
           update((current) => ({
@@ -68,9 +69,12 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
           }))
         }
         onPrice={(price: PriceBand) => update({ price })}
-        onDateRange={(from, to) => update({ from, to })}
-        onQuickRange={(days) => update({ from: TODAY, to: days === 0 ? TODAY : TODAY + days - 1 })}
-        onClear={() => update({ from: TODAY, to: TODAY + 13, categories: [], price: "any", query: "" })}
+        onDateRange={setRange}
+        onQuickRange={(days) => {
+          const today = todayIso();
+          setRange(days === 0 ? today : today, days === 0 ? today : addDaysFilter(today, days - 1));
+        }}
+        onClear={() => update(defaultFilters(todayIso()))}
       />
 
       <main>
@@ -78,7 +82,7 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
         <button className="locate" title="Find my location" onClick={() => setLocateSignal((n) => n + 1)}>
           ◎
         </button>
-        <DayPager filters={filters} onSetRange={(from, to) => update({ from, to })} />
+        <DayPager filters={filters} onSetRange={setRange} />
       </main>
 
       <div className="build-note">
@@ -88,4 +92,13 @@ export default function Explorer({ bundledEvents, bundledSource }: ExplorerProps
       </div>
     </>
   );
+}
+
+function addDaysFilter(iso: IsoDate, days: number): IsoDate {
+  const date = new Date(`${iso}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }

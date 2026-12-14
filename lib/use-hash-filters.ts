@@ -2,29 +2,36 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { defaultFilters, filtersToHash, hashToFilters } from "./filters";
+import { todayIso } from "./dates";
 import type { Filters } from "./types";
 
 /**
  * Filters persisted in the URL hash.
  * - app-driven changes  → history.replaceState (no history spam)
  * - manual hash edits / back-forward navigation → hashchange listener
+ * - a hash without a usable date is redirected to today's default range
  */
-export function useHashFilters(today: number): {
+export function useHashFilters(): {
   filters: Filters;
   update: (patch: Partial<Filters> | ((current: Filters) => Partial<Filters>)) => void;
 } {
-  const [filters, setFilters] = useState<Filters>(defaultFilters(today));
+  const [filters, setFilters] = useState<Filters>(() => defaultFilters(todayIso()));
 
-  // Hydration-safe: read the URL hash after mount, then follow hash changes.
+  // Hydration-safe: read the URL hash after mount. If there is no valid date
+  // in the hash, redirect the URL to the default (today-anchored) range.
   useEffect(() => {
-    const parsed = hashToFilters(window.location.hash);
-    if (parsed) setFilters(parsed);
-    const onHashChange = () => {
-      const next = hashToFilters(window.location.hash);
-      if (next) setFilters(next);
+    const sync = (): void => {
+      const parsed = hashToFilters(window.location.hash);
+      if (parsed) {
+        setFilters(parsed);
+      } else {
+        history.replaceState(null, "", filtersToHash(defaultFilters(todayIso())));
+        setFilters(defaultFilters(todayIso()));
+      }
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, []);
 
   const update = useCallback(

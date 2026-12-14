@@ -1,12 +1,10 @@
+import { addDays, isValidIso, type IsoDate } from "./dates";
 import type { EventItem, Filters, PriceBand } from "./types";
 
-/** The app opens showing the next two weeks from "today". */
-export function defaultFilters(today: DayOfWindow): Filters {
-  return { from: today, to: today + 13, categories: [], price: "any", query: "" };
+/** The app opens showing the next two weeks from today. */
+export function defaultFilters(today: IsoDate): Filters {
+  return { from: today, to: addDays(today, 13), categories: [], price: "any", query: "" };
 }
-
-/** In the demo window "today" is a December day-of-month. */
-type DayOfWindow = number;
 
 export const PRICE_BANDS: readonly PriceBand[] = ["any", "free", "mid", "high"];
 
@@ -36,8 +34,8 @@ export function applyFilters(events: EventItem[], filters: Filters): EventItem[]
   const query = filters.query.trim().toLowerCase();
   return events.filter(
     (event) =>
-      event.day >= filters.from &&
-      event.day <= filters.to &&
+      event.date >= filters.from && // ISO dates compare lexicographically
+      event.date <= filters.to &&
       (categories.size === 0 || categories.has(event.category)) &&
       matchesPriceBand(event, filters.price) &&
       (query === "" ||
@@ -47,9 +45,14 @@ export function applyFilters(events: EventItem[], filters: Filters): EventItem[]
   );
 }
 
-/** Serialize filters to a URL hash fragment, e.g. "#d=5-18&c=Drag,Social&p=free&q=yoga". */
+/**
+ * Serialize filters to a URL hash fragment.
+ * Date range: "#d=2026-12-14" or "#d=2026-12-14..2026-12-27", plus
+ * "c=", "p=", "q=" as before.
+ */
 export function filtersToHash(filters: Filters): string {
-  const range = filters.from === filters.to ? String(filters.from) : `${filters.from}-${filters.to}`;
+  const range =
+    filters.from === filters.to ? filters.from : `${filters.from}..${filters.to}`;
   const parts = [`d=${range}`];
   if (filters.categories.length > 0) {
     parts.push(`c=${filters.categories.map(encodeURIComponent).join(",")}`);
@@ -64,27 +67,26 @@ export function hashToFilters(hash: string): Filters | null {
   if (!hash.startsWith("#") || hash.length < 3) return null;
   const params = new URLSearchParams(hash.slice(1));
 
-  const range = (params.get("d") ?? "").split("-").map(Number);
-  const [rawFrom, rawTo] = range;
-  if (!Number.isInteger(rawFrom) || rawFrom < 1 || rawFrom > 31) return null;
-  const from = rawFrom;
-  const to = Number.isInteger(rawTo) && rawTo >= from && rawTo <= 31 ? rawTo : from;
+  const range = (params.get("d") ?? "").split("..").map((part) => part.trim());
+  if (!range.every(isValidIso)) return null;
+  const [first, second] = range as [IsoDate, IsoDate | undefined];
+  const from = first;
+  const to = second ?? first;
 
   const categories = (params.get("c") ?? "")
     .split(",")
     .filter(Boolean)
     .map(decodeURIComponent)
-    .filter((value): value is Filters["categories"][number] =>
-      CATEGORIES_GUARD(value),
-    );
+    .filter(isKnownCategory);
 
   const priceParam = params.get("p");
   const price: PriceBand = isPriceBand(priceParam) ? priceParam : "any";
+  const query = params.get("q") ?? "";
 
-  return { from, to, categories, price, query: params.get("q") ?? "" };
+  return { from, to, categories, price, query };
 }
 
-const KNOWN_CATEGORIES = new Set<string>([
+const KNOWN_CATEGORIES: ReadonlySet<string> = new Set([
   "Drag",
   "Club Night",
   "Pride",
@@ -94,6 +96,6 @@ const KNOWN_CATEGORIES = new Set<string>([
   "Online",
 ]);
 
-function CATEGORIES_GUARD(value: string): value is Filters["categories"][number] {
+function isKnownCategory(value: string): value is Filters["categories"][number] {
   return KNOWN_CATEGORIES.has(value);
 }
